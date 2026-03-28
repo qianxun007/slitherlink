@@ -1,0 +1,953 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>数回 Slitherlink</title>
+<style>
+  :root {
+    --bg: #eef2f8;
+    --edge-draw: #1e4e8a;
+    --edge-hover: #4a90d9;
+    --edge-err: #e05050;
+    --edge-hint: #52c97a;
+    --n0: #6b7280; --n1: #2563eb; --n2: #7c3aed; --n3: #dc2626;
+    --accent: #4a90d9; --accent2: #52c97a;
+    --text: #1a1a2e; --sub: #6b7280;
+    --card: #ffffff; --shadow: 0 4px 24px rgba(0,0,0,0.09);
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    display: flex; flex-direction: column; align-items: center;
+    padding: 16px 12px; gap: 12px;
+  }
+  h1 { font-size: 1.4rem; font-weight: 700; letter-spacing: -0.5px; }
+  h1 span { color: var(--accent); }
+
+  .bar { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; align-items: center; }
+  .bar button {
+    padding: 6px 14px; border: none; border-radius: 8px;
+    font-size: 0.82rem; font-weight: 600; cursor: pointer;
+    transition: all 0.15s; font-family: inherit;
+  }
+  .btn-pri { background: var(--accent); color: white; }
+  .btn-pri:hover { background: #3a7bc8; }
+  .btn-sec { background: #dde6f0; color: var(--text); }
+  .btn-sec:hover { background: #ccd8ec; }
+  .btn-ok { background: #e4f4ea; color: #2a7a42; }
+  .btn-ok:hover { background: #c8ead0; }
+  .diff-row {
+    display: flex; gap: 3px; background: #dde6f0; padding: 3px; border-radius: 9px;
+  }
+  .diff-row button {
+    padding: 5px 11px; border: none; border-radius: 7px;
+    font-size: 0.78rem; font-weight: 600; cursor: pointer;
+    background: transparent; color: var(--sub); transition: all 0.15s; font-family: inherit;
+  }
+  .diff-row button.on { background: white; color: var(--accent); box-shadow: 0 2px 6px rgba(74,144,217,0.18); }
+
+  .status { font-size: 0.8rem; color: var(--sub); display: flex; gap: 14px; align-items: center; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); }
+  .dot.ok { background: var(--accent2); }
+  .dot.err { background: var(--edge-err); }
+
+  .hint-box {
+    font-size: 0.73rem; color: #92400e; background: #fffbeb;
+    border: 1px solid #fde68a; border-radius: 8px; padding: 7px 13px;
+    max-width: 480px; line-height: 1.6; display: none;
+  }
+  .hint-box.on { display: block; }
+
+  #wrap { background: var(--card); border-radius: 14px; box-shadow: var(--shadow); padding: 18px; display: inline-block; user-select: none; }
+  #c { display: block; cursor: crosshair; }
+
+  .leg { font-size: 0.72rem; color: var(--sub); display: flex; gap: 12px; flex-wrap: wrap; justify-content: center; }
+  .leg span { display: flex; align-items: center; gap: 4px; }
+  .leg .ld { width: 14px; height: 2px; background: var(--edge-draw); border-radius: 2px; }
+
+  /* Tutorial overlay */
+  #tut {
+    position: fixed; inset: 0; background: rgba(0,0,0,0.55);
+    display: flex; align-items: center; justify-content: center;
+    z-index: 200; backdrop-filter: blur(6px);
+    opacity: 0; pointer-events: none; transition: opacity 0.3s;
+  }
+  #tut.on { opacity: 1; pointer-events: all; }
+  #tut-card {
+    background: white; border-radius: 22px; padding: 32px 36px;
+    max-width: 420px; width: 92%; box-shadow: 0 24px 64px rgba(0,0,0,0.18);
+    text-align: center; transform: scale(0.88); transition: transform 0.3s;
+  }
+  #tut.on #tut-card { transform: scale(1); }
+  #tut-card h2 { font-size: 1.3rem; margin-bottom: 16px; }
+  .tut-step { display: flex; align-items: flex-start; gap: 12px; margin: 14px 0; text-align: left; }
+  .tut-step .num { width: 26px; height: 26px; border-radius: 50%; background: var(--accent); color: white; font-size: 0.8rem; font-weight: 700; display: flex; align-items: center; justify-content: center; flex-shrink: 0; margin-top: 1px; }
+  .tut-step p { font-size: 0.83rem; color: #374151; line-height: 1.55; }
+  .tut-step b { color: var(--accent); }
+  .tut-gif { background: #eef2f8; border-radius: 10px; padding: 14px; margin: 14px 0; font-size: 0.78rem; color: var(--sub); line-height: 1.6; }
+  .tut-gif .eg { color: var(--edge-draw); font-family: monospace; }
+  .tut-gif .en { color: #dc2626; font-weight: 700; }
+  .tut-foot { display: flex; gap: 10px; justify-content: center; margin-top: 20px; }
+  .tut-foot button { padding: 8px 20px; border: none; border-radius: 9px; font-size: 0.88rem; font-weight: 600; cursor: pointer; font-family: inherit; }
+  .tut-foot .skip { background: #eef2f8; color: var(--sub); }
+  .tut-foot .start { background: var(--accent); color: white; }
+
+  /* Win overlay */
+  #win { position: fixed; inset: 0; background: rgba(0,0,0,0.45); display: flex; align-items: center; justify-content: center; z-index: 100; backdrop-filter: blur(4px); opacity: 0; pointer-events: none; transition: opacity 0.25s; }
+  #win.on { opacity: 1; pointer-events: all; }
+  #win-card { background: white; border-radius: 20px; padding: 30px 36px; text-align: center; max-width: 310px; width: 88%; box-shadow: 0 20px 60px rgba(0,0,0,0.15); transform: scale(0.85); transition: transform 0.25s; }
+  #win.on #win-card { transform: scale(1); }
+  .big { font-size: 3rem; display: block; margin-bottom: 10px; }
+  #win h2 { font-size: 1.35rem; margin-bottom: 6px; }
+  #win p { color: var(--sub); font-size: 0.85rem; margin-bottom: 18px; }
+  .win-btns { display: flex; gap: 9px; justify-content: center; }
+  .win-btns button { padding: 8px 16px; border: none; border-radius: 8px; font-size: 0.85rem; font-weight: 600; cursor: pointer; font-family: inherit; }
+  .win-btns .stay { background: #eef2f8; color: var(--text); }
+  .win-btns .next { background: var(--accent); color: white; }
+
+  @media (max-width: 500px) {
+    #wrap { padding: 10px; }
+    h1 { font-size: 1.15rem; }
+    .bar button { padding: 5px 10px; font-size: 0.78rem; }
+  }
+</style>
+</head>
+<body>
+
+<h1>数回 <span>Slitherlink</span></h1>
+
+<div class="bar">
+  <div class="diff-row">
+    <button class="on" id="db0" onclick="setDiff(0)">入门 5×5</button>
+    <button id="db1" onclick="setDiff(1)">进阶 7×7</button>
+    <button id="db2" onclick="setDiff(2)">挑战 10×10</button>
+  </div>
+  <button class="btn-sec" onclick="resetPuz()">重置</button>
+  <button class="btn-ok" onclick="undoAct()">撤销</button>
+  <button class="btn-pri" onclick="solve()">自动解题</button>
+</div>
+
+<div class="status">
+  <div style="display:flex;align-items:center;gap:5px">
+    <div class="dot" id="dot"></div><span id="stxt">准备就绪</span>
+  </div>
+  <div>⏱ <span id="tm">0:00</span></div>
+  <div>📝 <span id="cnt">0</span> 条边</div>
+</div>
+
+<div class="hint-box" id="hints">
+  <b>定式提示：</b>🟢 绿色 = 强制消线（3贴边定式·角落2定式）
+</div>
+
+<div id="wrap">
+  <canvas id="c"></canvas>
+</div>
+
+<div class="leg">
+  <span><div class="ld"></div>左键画线</span>
+  <span>右键消线</span>
+  <span>悬停高亮</span>
+  <span>R 重置</span>
+  <span>? 新手教程</span>
+</div>
+
+<!-- Tutorial -->
+<div id="tut">
+  <div id="tut-card">
+    <h2>🎮 如何玩数回</h2>
+    <div class="tut-step">
+      <div class="num">1</div>
+      <p>在格子<b>边线</b>上画线，所有线连成<b>一条闭合回路</b></p>
+    </div>
+    <div class="tut-step">
+      <div class="num">2</div>
+      <p>格子里的<b>数字</b>表示它周围四条边中，有几条被画上线</p>
+    </div>
+    <div class="tut-step">
+      <div class="num">3</div>
+      <p>线条<b>不能交叉</b>，也不能分叉，每条线必须属于回路的一部分</p>
+    </div>
+    <div class="tut-gif">
+      例如数字 <span class="en">2</span>：周围四条边中有 2 条画线 ✓<br>
+      <span class="eg">│ 2 │</span> 或 <span class="eg">├ 2 ┤</span> 或 <span class="eg">┬ 2 ┬</span> 等…
+    </div>
+    <div class="tut-step" style="background:#f0fdf4;border-radius:8px;padding:10px 12px;margin-top:4px">
+      <div class="num" style="background:#52c97a">💡</div>
+      <p><b>小技巧：</b>0 = 周围四条边全不画；3 在边缘 = 贴边的三条边必画；2 在角落 = 对角两条边必画</p>
+    </div>
+    <div class="tut-foot">
+      <button class="skip" onclick="skipTut()">跳过</button>
+      <button class="start" onclick="skipTut()">开始游戏！</button>
+    </div>
+  </div>
+</div>
+
+<!-- Win -->
+<div id="win">
+  <div id="win-card">
+    <span class="big">🎉</span>
+    <h2>恭喜完成！</h2>
+    <p id="winmsg">你成功画出了正确的闭合回路！</p>
+    <div class="win-btns">
+      <button class="stay" onclick="hideWin()">继续研究</button>
+      <button class="next" onclick="nextPuz()">下一题</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ─── CONSTANTS ───────────────────────────────
+const DIFFS = [{r:5,c:5},{r:7,c:7},{r:10,c:10}];
+const CELL = 54;
+const PAD = 0;
+const LW = 2.8;
+const DR = 3;
+const TOL = 10;
+
+let diffIdx = 0;
+let ROWS, COLS;
+let grid = [];     // [r][c] = { num, edges:{t,r,b,l} }
+let solEdges = new Set(); // correct solution
+let drawn = new Set();
+let hist = [];
+let hover = null;
+let solving = false;
+let sq = [];
+let solvTimer = null;
+let tInt = null, t0 = 0, elapsed = 0;
+let raf = null;
+
+let canvas, ctx, DPR = 1;
+let tutShown = false;
+
+function ek(r,c,s) { return `${r},${c},${s}`; }
+
+// ─── INIT ────────────────────────────────────
+function init() {
+  cancelAnimationFrame(raf);
+  clearInterval(tInt);
+  clearTimeout(solvTimer);
+  solving = false;
+  drawn = new Set();
+  hist = [];
+  sq = [];
+  elapsed = 0;
+  updateTimer();
+  tutShown = false;
+
+  const d = DIFFS[diffIdx];
+  ROWS = d.r; COLS = d.c;
+
+  grid = [];
+  for (let r = 0; r < ROWS; r++) {
+    grid[r] = [];
+    for (let c = 0; c < COLS; c++) {
+      grid[r][c] = { num: null, edges: {t:false,r:false,b:false,l:false} };
+    }
+  }
+
+  generate();
+  startTimer();
+  setupCanvas();
+  loop();
+  updStatus();
+  hideWin();
+  document.getElementById('tut').classList.remove('on');
+}
+
+// ─── PUZZLE GENERATION ───────────────────────
+// Build a valid slitherlink loop using randomized DFS
+function generate() {
+  let ok = false;
+  for (let attempt = 0; attempt < 500 && !ok; attempt++) {
+    // reset edges
+    for (let r = 0; r < ROWS; r++)
+      for (let c = 0; c < COLS; c++)
+        grid[r][c].edges = {t:false,r:false,b:false,l:false};
+
+    // Try to build a cycle using random walk
+    if (buildCycle()) {
+      ok = true;
+      placeNums();
+      stripClues();
+    }
+  }
+}
+
+function buildCycle() {
+  // Use Wilson's algorithm / random walk to generate uniform spanning cycle
+  // Simpler: random DFS with backtrack
+  const visited = Array.from({length:ROWS}, () => Array(COLS).fill(false));
+  const parent = Array.from({length:ROWS}, () => Array(COLS).fill(null));
+
+  let start = [randInt(ROWS), randInt(COLS)];
+  let path = [start];
+  visited[start[0]][start[1]] = true;
+
+  while (true) {
+    const [r,c] = path[path.length - 1];
+    const nb = [[r-1,c],[r+1,c],[r,c-1],[r,c+1]].filter(
+      ([nr,nc]) => nr>=0 && nr<ROWS && nc>=0 && nc<COLS && !visited[nr][nc]
+    );
+    if (nb.length === 0) {
+      // dead end - backtrack
+      if (path.length === 1) {
+        // restart from a new cell
+        start = [randInt(ROWS), randInt(COLS)];
+        path = [start];
+        for (let i = 0; i < ROWS; i++) for (let j = 0; j < COLS; j++) visited[i][j] = false;
+        visited[start[0]][start[1]] = true;
+        continue;
+      }
+      path.pop();
+      continue;
+    }
+    const [nr,nc] = nb[randInt(nb.length)];
+    // Check if we've reached a visited cell (potential cycle)
+    if (visited[nr][nc]) {
+      // found a cycle - close it
+      // Draw all edges from start to this cell along the path
+      // + connect last cell to nr,nc
+      if (path.length >= 2) {
+        drawPath(path);
+        // close the cycle back to start point (nr,nc is already visited)
+        // We need to connect the last element of path to nr,nc
+        // Actually let's close the cycle by connecting last path element to nr,nc
+        const [lr,lc] = path[path.length-1];
+        const [fr,fc] = path[0];
+        // If nr,nc is the first element, the cycle is closed through the path
+        if (nr === fr && nc === fc) {
+          // complete cycle through the path itself
+          // Connect last to first (already connected via path drawing)
+        } else {
+          // nr,nc is some other visited cell - draw edge to it
+          connectCells(lr,lc,nr,nc);
+        }
+      }
+      break;
+    }
+    visited[nr][nc] = true;
+    parent[nr][nc] = [r,c];
+    path.push([nr,nc]);
+  }
+
+  // Now build a cycle by connecting path endpoints
+  // Actually, let's use a simpler approach: build a rectangular spiral or random tree + close
+  // Reset and do it cleaner
+  for (let r = 0; r < ROWS; r++)
+    for (let c = 0; c < COLS; c++)
+      grid[r][c].edges = {t:false,r:false,b:false,l:false};
+
+  // Simple approach: create a cycle by walking and closing
+  return buildSimpleCycle();
+}
+
+function buildSimpleCycle() {
+  // Pick a random start cell
+  let [sr, sc] = [randInt(ROWS), randInt(COLS)];
+  const visited = Array.from({length:ROWS}, () => Array(COLS).fill(false));
+  const pred = Array.from({length:ROWS}, () => Array(COLS).fill(null));
+  const queue = [[sr, sc]];
+  visited[sr][sc] = true;
+
+  // BFS to find path to expand
+  while (queue.length > 0) {
+    const [r, c] = queue.splice(randInt(queue.length), 1)[0];
+    const nb = [[r-1,c],[r+1,c],[r,c-1],[r,c+1]].filter(
+      ([nr,nc]) => nr>=0 && nr<ROWS && nc>=0 && nc<COLS && !visited[nr][nc]
+    );
+    for (const [nr,nc] of shuffleA(nb)) {
+      visited[nr][nc] = true;
+      pred[nr][nc] = [r,c];
+      queue.push([nr,nc]);
+    }
+  }
+
+  // Find farthest from start
+  let far = [sr, sc];
+  let maxD = 0;
+  for (let r = 0; r < ROWS; r++) {
+    for (let c = 0; c < COLS; c++) {
+      const d = Math.abs(r-sr) + Math.abs(c-sc);
+      if (d > maxD) { maxD = d; far = [r,c]; }
+    }
+  }
+
+  // BFS from far to find path to border
+  const dist = Array.from({length:ROWS}, () => Array(COLS).fill(-1));
+  const prev = Array.from({length:ROWS}, () => Array(COLS).fill(null));
+  let bfs = [[far[0], far[1]]];
+  dist[far[0]][far[1]] = 0;
+  let end = null;
+  while (bfs.length > 0 && !end) {
+    const [r,c] = bfs.shift();
+    if (dist[r][c] >= 3 && (r===0||r===ROWS-1||c===0||c===COLS-1)) { end=[r,c]; break; }
+    const nb = [[r-1,c],[r+1,c],[r,c-1],[r,c+1]].filter(
+      ([nr,nc]) => nr>=0&&nr<ROWS&&nc>=0&&nc<COLS&&dist[nr][nc]===-1
+    );
+    for (const [nr,nc] of nb) {
+      dist[nr][nc]=dist[r][c]+1; prev[nr][nc]=[r,c]; bfs.push([nr,nc]);
+    }
+  }
+
+  if (!end) {
+    // Use far cell as end if no border cell reachable with dist>=3
+    end = far;
+    if (dist[far[0]][far[1]] < 2) return false;
+  }
+
+  // Reconstruct path from end to far
+  let path = [];
+  let cur = end;
+  while (cur) { path.unshift(cur); cur = prev[cur[0]][cur[1]]; }
+
+  if (path.length < 3) return false;
+
+  // Draw edges along path
+  for (let i = 0; i < path.length - 1; i++) {
+    const [r1,c1] = path[i], [r2,c2] = path[i+1];
+    connectCells(r1,c1,r2,c2);
+  }
+
+  return validateGrid();
+}
+
+function connectCells(r1,c1,r2,c2) {
+  if (r1 === r2) {
+    // horizontal
+    if (c1 < c2) {
+      grid[r1][c1].edges.r = true;
+      grid[r2][c2].edges.l = true;
+    } else {
+      grid[r1][c1].edges.l = true;
+      grid[r2][c2].edges.r = true;
+    }
+  } else {
+    // vertical
+    if (r1 < r2) {
+      grid[r1][c1].edges.b = true;
+      grid[r2][c2].edges.t = true;
+    } else {
+      grid[r1][c1].edges.t = true;
+      grid[r2][c2].edges.b = true;
+    }
+  }
+}
+
+function validateGrid() {
+  let cnt = 0, first = null;
+  for (let r = 0; r < ROWS; r++) {
+    for (let c = 0; c < COLS; c++) {
+      const deg = [grid[r][c].edges.t,grid[r][c].edges.r,grid[r][c].edges.b,grid[r][c].edges.l].filter(Boolean).length;
+      if (deg === 1) return false; // no degree-1 vertices
+      if (deg > 0) { cnt++; if (!first) first=[r,c]; }
+    }
+  }
+  if (cnt < 4) return false;
+
+  // BFS from first
+  const vc = Array.from({length:ROWS}, () => Array(COLS).fill(false));
+  const q = [first];
+  vc[first[0]][first[1]] = true;
+  let reached = 0;
+  while (q.length) {
+    const [r,c] = q.shift(); reached++;
+    const e = grid[r][c].edges;
+    const ns = [];
+    if(e.t && r>0 && !vc[r-1][c]) ns.push([r-1,c]);
+    if(e.b && r<ROWS-1 && !vc[r+1][c]) ns.push([r+1,c]);
+    if(e.l && c>0 && !vc[r][c-1]) ns.push([r,c-1]);
+    if(e.r && c<COLS-1 && !vc[r][c+1]) ns.push([r,c+1]);
+    for(const n of ns) { vc[n[0]][n[1]] = true; q.push(n); }
+  }
+  return reached === cnt;
+}
+
+function placeNums() {
+  for (let r = 0; r < ROWS; r++)
+    for (let c = 0; c < COLS; c++)
+      grid[r][c].num = [grid[r][c].edges.t,grid[r][c].edges.r,grid[r][c].edges.b,grid[r][c].edges.l].filter(Boolean).length;
+}
+
+function stripClues() {
+  // Collect solution edges for autoSolve
+  solEdges = new Set();
+  for (let r = 0; r < ROWS; r++) {
+    for (let c = 0; c < COLS; c++) {
+      const e = grid[r][c].edges;
+      if (e.t) solEdges.add(ek(r,c,'t'));
+      if (e.r) solEdges.add(ek(r,c,'r'));
+      if (e.b) solEdges.add(ek(r,c,'b'));
+      if (e.l) solEdges.add(ek(r,c,'l'));
+    }
+  }
+
+  // Remove clues to make puzzle
+  let positions = [];
+  for (let r = 0; r < ROWS; r++)
+    for (let c = 0; c < COLS; c++)
+      positions.push([r,c]);
+  shuffleA(positions);
+
+  const keepCount = Math.max(Math.floor(ROWS * COLS * 0.4), Math.floor((ROWS + COLS) * 2));
+  let kept = 0;
+  for (const [r,c] of positions) {
+    if (kept >= keepCount) grid[r][c].num = null;
+    else kept++;
+  }
+}
+
+// ─── RENDER LOOP ─────────────────────────────
+function loop() {
+  cancelAnimationFrame(raf);
+  canvas = document.getElementById('c');
+  ctx = canvas.getContext('2d');
+  DPR = window.devicePixelRatio || 1;
+
+  const W = COLS * CELL + PAD * 2;
+  const H = ROWS * CELL + PAD * 2;
+  canvas.width = W * DPR;
+  canvas.height = H * DPR;
+  canvas.style.width = W + 'px';
+  canvas.style.height = H + 'px';
+  ctx.scale(DPR, DPR);
+
+  ctx.clearRect(0, 0, W, H);
+  const conflicts = findConflict();
+
+  // Draw cells
+  for (let r = 0; r < ROWS; r++) {
+    for (let c = 0; c < COLS; c++) {
+      const x = PAD + c * CELL, y = PAD + r * CELL;
+      ctx.fillStyle = '#eef2f8';
+      ctx.fillRect(x+1, y+1, CELL-2, CELL-2);
+
+      if (grid[r][c].num !== null) {
+        const colors = ['#6b7280','#2563eb','#7c3aed','#dc2626'];
+        ctx.fillStyle = colors[grid[r][c].num];
+        const fs = Math.round(CELL * 0.42);
+        ctx.font = `bold ${fs}px -apple-system, sans-serif`;
+        ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.fillText(grid[r][c].num, x + CELL/2, y + CELL/2);
+      }
+    }
+  }
+
+  // Draw edges
+  drawAllEdges(conflicts);
+
+  // Corner dots
+  for (let r = 0; r <= ROWS; r++) {
+    for (let c = 0; c <= COLS; c++) {
+      const x = PAD + c * CELL, y = PAD + r * CELL;
+      ctx.fillStyle = '#7a8fa6';
+      ctx.beginPath();
+      ctx.arc(x, y, DR, 0, Math.PI*2);
+      ctx.fill();
+    }
+  }
+
+  raf = requestAnimationFrame(loop);
+}
+
+function drawAllEdges(conflicts) {
+  const hints = calcHints();
+
+  // Horizontal
+  for (let r = 0; r <= ROWS; r++) {
+    for (let c = 0; c < COLS; c++) {
+      const x1 = PAD + c*CELL, y1 = PAD + r*CELL;
+      const x2 = x1 + CELL, y2 = y1;
+      const key = r < ROWS ? ek(r,c,'b') : ek(r-1,c,'t');
+      drawEdge(x1,y1,x2,y2,key,conflicts,hints);
+    }
+  }
+  // Vertical
+  for (let c = 0; c <= COLS; c++) {
+    for (let r = 0; r < ROWS; r++) {
+      const x1 = PAD + c*CELL, y1 = PAD + r*CELL;
+      const x2 = x1, y2 = y1 + CELL;
+      const key = c < COLS ? ek(r,c,'r') : ek(r,c-1,'l');
+      drawEdge(x1,y1,x2,y2,key,conflicts,hints);
+    }
+  }
+}
+
+function drawEdge(x1,y1,x2,y2,key,conflicts,hints) {
+  const isDr = drawn.has(key);
+  const isHov = hover === key;
+  const isCon = conflicts.has(key);
+  const isHint = hints.has(key);
+
+  let color, lw, dash;
+  if (isDr) {
+    color = isCon ? '#e05050' : '#1e4e8a';
+    lw = LW + 1; dash = [];
+  } else if (isHov) {
+    color = '#4a90d9'; lw = LW + 1.5; dash = [];
+  } else if (isHint) {
+    color = '#52c97a'; lw = LW; dash = [4,5];
+  } else {
+    color = '#c8cdd8'; lw = LW - 0.8; dash = [3,7];
+  }
+
+  ctx.strokeStyle = color;
+  ctx.lineWidth = lw;
+  ctx.lineCap = 'round';
+  ctx.setLineDash(dash);
+  ctx.beginPath(); ctx.moveTo(x1,y1); ctx.lineTo(x2,y2); ctx.stroke();
+  ctx.setLineDash([]);
+}
+
+// ─── HINT SYSTEM ─────────────────────────────
+function calcHints() {
+  const h = new Set();
+  for (let r = 0; r < ROWS; r++) {
+    for (let c = 0; c < COLS; c++) {
+      const num = grid[r][c].num;
+      if (num === null) continue;
+      const drawn_ = adjDrawn(r,c);
+      const sides = ['t','r','b','l'];
+      const sideFns = [
+        () => drawn.has(ek(r,c,'t')),
+        () => drawn.has(ek(r,c,'r')),
+        () => drawn.has(ek(r,c,'b')),
+        () => drawn.has(ek(r,c,'l')),
+      ];
+
+      if (num === 3 && drawn_ === 3) {
+        // one side must be empty (forced)
+        for (let s = 0; s < 4; s++) {
+          if (!sideFns[s]()) {
+            // check not border
+            const [rr,cc,ss] = [r,c,sides[s]];
+            if (ss==='t'&&rr>0) h.add(ek(r,c,sides[s]));
+            if (ss==='b'&&rr<ROWS-1) h.add(ek(r,c,sides[s]));
+            if (ss==='l'&&cc>0) h.add(ek(r,c,sides[s]));
+            if (ss==='r'&&cc<COLS-1) h.add(ek(r,c,sides[s]));
+          }
+        }
+      }
+      if (num === 3) {
+        // border 3 → forced edges
+        if (r === 0) { // top border
+          if (drawn.has(ek(r,c,'t'))) {
+            if (!drawn.has(ek(r,c,'r'))) h.add(ek(r,c,'r'));
+            if (!drawn.has(ek(r,c,'l'))) h.add(ek(r,c,'l'));
+            if (!drawn.has(ek(r,c,'b'))) h.add(ek(r,c,'b'));
+          }
+        }
+        if (r === ROWS-1) {
+          if (drawn.has(ek(r,c,'b'))) {
+            if (!drawn.has(ek(r,c,'r'))) h.add(ek(r,c,'r'));
+            if (!drawn.has(ek(r,c,'l'))) h.add(ek(r,c,'l'));
+            if (!drawn.has(ek(r,c,'t'))) h.add(ek(r,c,'t'));
+          }
+        }
+        if (c === 0) {
+          if (drawn.has(ek(r,c,'l'))) {
+            if (!drawn.has(ek(r,c,'t'))) h.add(ek(r,c,'t'));
+            if (!drawn.has(ek(r,c,'b'))) h.add(ek(r,c,'b'));
+            if (!drawn.has(ek(r,c,'r'))) h.add(ek(r,c,'r'));
+          }
+        }
+        if (c === COLS-1) {
+          if (drawn.has(ek(r,c,'r'))) {
+            if (!drawn.has(ek(r,c,'t'))) h.add(ek(r,c,'t'));
+            if (!drawn.has(ek(r,c,'b'))) h.add(ek(r,c,'b'));
+            if (!drawn.has(ek(r,c,'l'))) h.add(ek(r,c,'l'));
+          }
+        }
+      }
+      if (num === 2) {
+        const isCorner = (r===0||r===ROWS-1)&&(c===0||c===COLS-1);
+        if (isCorner && drawn_ === 2) {
+          // opposite non-adjacent sides are forced empty
+          if (r===0 && r===ROWS-1) {} // top and bottom border impossible
+          else if (r===0||r===ROWS-1) {
+            if (!drawn.has(ek(r,c,'l'))) h.add(ek(r,c,'l'));
+            if (!drawn.has(ek(r,c,'r'))) h.add(ek(r,c,'r'));
+          } else if (c===0||c===COLS-1) {
+            if (!drawn.has(ek(r,c,'t'))) h.add(ek(r            if (!drawn.has(ek(r,c,'t'))) h.add(ek(r,c,'t'));
+            if (!drawn.has(ek(r,c,'b'))) h.add(ek(r,c,'b'));
+          }
+        }
+      }
+    }
+  }
+  return h;
+}
+
+// ─── CONFLICT DETECTION ──────────────────────
+function adjDrawn(r,c) {
+  let n = 0;
+  [['t',r,c],['r',r,c],['b',r,c],['l',r,c]].forEach(([s,rp,cp]) => {
+    if (drawn.has(ek(rp,cp,s))) n++;
+  });
+  return n;
+}
+
+function findConflict() {
+  const s = new Set();
+  for (let r = 0; r < ROWS; r++) {
+    for (let c = 0; c < COLS; c++) {
+      if (grid[r][c].num === null) continue;
+      if (adjDrawn(r,c) > grid[r][c].num) {
+        [['t',r,c],['r',r,c],['b',r,c],['l',r,c]].forEach(([sd,rp,cp]) => {
+          if (drawn.has(ek(rp,cp,sd))) s.add(ek(rp,cp,sd));
+        });
+      }
+    }
+  }
+  return s;
+}
+
+// ─── LOOP VALIDATION ─────────────────────────
+function isLoopDone() {
+  if (drawn.size < 4) return false;
+  // Build vertex degree map
+  const vd = new Map();
+  for (const k of drawn) {
+    const [r,c,s] = k.split(',');
+    const pts = epts(+r,+c,s);
+    for (const p of pts) {
+      const pk = `${p[0]},${p[1]}`;
+      vd.set(pk, (vd.get(pk)||0)+1);
+    }
+  }
+  for (const d of vd.values()) if (d !== 2) return false;
+  const verts = [...vd.keys()];
+  const vs = new Set();
+  const dfs = (vr,vc) => {
+    const k = `${vr},${vc}`; if(vs.has(k)) return; vs.add(k);
+    for (const key of drawn) {
+      const [r,c,s] = key.split(',');
+      const pts = epts(+r,+c,s);
+      for (const p of pts) {
+        if (p[0]===vr && p[1]===vc) {
+          const o = pts.find(pp=>pp[0]!==vr||pp[1]!==vc);
+          if (o) dfs(o[0],o[1]);
+        }
+      }
+    }
+  };
+  const [v0,v1] = verts[0].split(',');
+  dfs(+v0,+v1);
+  return vs.size === verts.size;
+}
+
+function epts(r,c,s) {
+  switch(s) {
+    case 't': return [[r,c],[r,c+1]];
+    case 'b': return [[r+1,c],[r+1,c+1]];
+    case 'l': return [[r,c],[r+1,c]];
+    case 'r': return [[r,c+1],[r+1,c+1]];
+  }
+}
+
+// ─── INPUT ───────────────────────────────────
+function setupCanvas() {
+  const el = document.getElementById('c');
+  el.onclick = e => {
+    if (solving) return;
+    const k = hit(e);
+    if (k) { hist.push(new Set(drawn)); drawn.has(k) ? drawn.delete(k) : drawn.add(k); updStatus(); }
+  };
+  el.oncontextmenu = e => {
+    e.preventDefault();
+    if (solving) return;
+    const k = hit(e);
+    if (k) { hist.push(new Set(drawn)); drawn.delete(k); updStatus(); }
+  };
+  el.addEventListener('touchstart', e => {
+    if (solving) return;
+    e.preventDefault();
+    const t = e.touches[0];
+    const k = hitTouch(t);
+    if (k) {
+      const timer = setTimeout(() => { hist.push(new Set(drawn)); drawn.delete(k); updStatus(); }, 600);
+      el._lt = () => clearTimeout(timer);
+      el._lk = k;
+    }
+  }, {passive:false});
+  el.addEventListener('touchend', e => {
+    if (solving) return;
+    if (el._lt) { el._lt(); el._lt = null; }
+    if (e.changedTouches.length && el._lk) {
+      const t = e.changedTouches[0];
+      const k = hitTouch(t);
+      if (k && k === el._lk && !drawn.has(k)) {
+        hist.push(new Set(drawn)); drawn.add(k); updStatus();
+      }
+      el._lk = null;
+    }
+  });
+  el.addEventListener('mousemove', e => {
+    const k = hit(e);
+    hover = k;
+  });
+  el.addEventListener('mouseleave', () => { hover = null; });
+}
+
+function hit(e) {
+  const el = document.getElementById('c');
+  const rect = el.getBoundingClientRect();
+  const sx = (el.width / rect.width) / (window.devicePixelRatio||1);
+  const sy = (el.height / rect.height) / (window.devicePixelRatio||1);
+  const x = (e.clientX - rect.left) * sx;
+  const y = (e.clientY - rect.top) * sy;
+  return edgeAt(x, y);
+}
+
+function hitTouch(t) {
+  const el = document.getElementById('c');
+  const rect = el.getBoundingClientRect();
+  const sx = (el.width / rect.width) / (window.devicePixelRatio||1);
+  const sy = (el.height / rect.height) / (window.devicePixelRatio||1);
+  const x = (t.clientX - rect.left) * sx;
+  const y = (t.clientY - rect.top) * sy;
+  return edgeAt(x, y);
+}
+
+function edgeAt(x, y) {
+  const W = COLS * CELL, H = ROWS * CELL;
+  if (x < -10 || y < -10 || x > W+10 || y > H+10) return null;
+  // Horizontal
+  for (let r = 0; r <= ROWS; r++) {
+    for (let c = 0; c < COLS; c++) {
+      const ey = PAD + r * CELL;
+      if (Math.abs(y - ey) < TOL && x >= PAD + c*CELL - TOL && x <= PAD + (c+1)*CELL + TOL)
+        return r < ROWS ? ek(r,c,'b') : ek(r-1,c,'t');
+    }
+  }
+  // Vertical
+  for (let c = 0; c <= COLS; c++) {
+    for (let r = 0; r < ROWS; r++) {
+      const ex = PAD + c * CELL;
+      if (Math.abs(x - ex) < TOL && y >= PAD + r*CELL - TOL && y <= PAD + (r+1)*CELL + TOL)
+        return c < COLS ? ek(r,c,'r') : ek(r,c-1,'l');
+    }
+  }
+  return null;
+}
+
+// ─── CONTROLS ────────────────────────────────
+function setDiff(idx) {
+  diffIdx = idx;
+  document.querySelectorAll('.diff-row button').forEach((b,i) => b.classList.toggle('on', i===idx));
+  init();
+}
+
+function resetPuz() {
+  hist.push(new Set(drawn));
+  drawn = new Set();
+  updStatus();
+}
+
+function undoAct() {
+  if (hist.length > 0) { drawn = hist.pop(); updStatus(); }
+}
+
+function updStatus() {
+  const dot = document.getElementById('dot');
+  const txt = document.getElementById('stxt');
+  const cnt = document.getElementById('cnt');
+  const con = findConflict();
+  cnt.textContent = drawn.size;
+  document.getElementById('hints').classList.toggle('on', con.size > 0 || drawn.size > 0);
+
+  if (con.size > 0) {
+    dot.className = 'dot err'; txt.textContent = con.size + ' 条冲突';
+  } else if (isLoopDone()) {
+    dot.className = 'dot ok'; txt.textContent = '回路完整 ✓';
+    setTimeout(showWin, 300);
+  } else {
+    dot.className = 'dot'; txt.textContent = '绘制中…';
+  }
+}
+
+function showWin() {
+  const d = DIFFS[diffIdx];
+  document.getElementById('winmsg').textContent =
+    `${d.r}×${d.c} · ${formatT(elapsed)} · ${drawn.size} 条边`;
+  document.getElementById('win').classList.add('on');
+}
+
+function hideWin() { document.getElementById('win').classList.remove('on'); }
+function nextPuz() { init(); }
+
+// ─── AUTO SOLVE ──────────────────────────────
+function solve() {
+  if (solving) return;
+  solving = true;
+  drawn = new Set();
+  updStatus();
+
+  // solEdges already contains the correct solution
+  sq = [...solEdges];
+  if (sq.length === 0) { solving = false; return; }
+  doNextSolve();
+}
+
+function doNextSolve() {
+  if (sq.length === 0) { solving = false; updStatus(); return; }
+  const batch = sq.splice(0, 3);
+  batch.forEach(k => drawn.add(k));
+  updStatus();
+  solvTimer = setTimeout(doNextSolve, 50);
+}
+
+// ─── TIMER ─────────────────────────────────
+function startTimer() {
+  clearInterval(tInt);
+  t0 = Date.now() - elapsed * 1000;
+  tInt = setInterval(() => {
+    elapsed = Math.floor((Date.now() - t0) / 1000);
+    updateTimer();
+  }, 1000);
+}
+
+function updateTimer() { document.getElementById('tm').textContent = formatT(elapsed); }
+function formatT(s) { return `${Math.floor(s/60)}:${(s%60).toString().padStart(2,'0')}`; }
+
+// ─── TUTORIAL ───────────────────────────────
+function skipTut() {
+  tutShown = true;
+  document.getElementById('tut').classList.remove('on');
+}
+
+// ─── KEYBOARD ───────────────────────────────
+document.addEventListener('keydown', e => {
+  if (e.key === 'r' || e.key === 'R') resetPuz();
+  if ((e.ctrlKey||e.metaKey) && e.key === 'z') { e.preventDefault(); undoAct(); }
+  if (e.key === 'Escape') { hideWin(); document.getElementById('tut').classList.remove('on'); }
+  if (e.key === '?') { document.getElementById('tut').classList.toggle('on'); }
+});
+
+// ─── HELPERS ────────────────────────────────
+function randInt(n) { return Math.floor(Math.random() * n); }
+function shuffleA(a) {
+  for (let i = a.length-1; i > 0; i--) {
+    const j = Math.floor(Math.random()*(i+1));
+    [a[i],a[j]] = [a[j],a[i]];
+  }
+  return a;
+}
+
+// ─── BOOT ──────────────────────────────────
+window.addEventListener('load', () => {
+  setupCanvas();
+  init();
+  // Show tutorial on first visit
+  if (!tutShown) {
+    setTimeout(() => document.getElementById('tut').classList.add('on'), 400);
+  }
+});
+window.addEventListener('resize', loop);
+</script>
+</body>
+</html>
